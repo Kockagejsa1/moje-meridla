@@ -4,37 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1565c0">
-  <meta name="description" content="Evidence odečtů elektřiny, plynu a vody včetně měsíčních statistik.">
-  <title>MŮJ ODEČET</title>
+  <meta name="description" content="Přehledná evidence odečtů elektřiny, plynu a vody.">
+  <title>Můj odečet</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
-  <header>
-    <div>
-      <b>MŮJ ODEČET</b>
-      <small>Evidence měřidel</small>
-    </div>
-    <div class="header-actions"><button id="themeToggle" type="button" aria-label="Přepnout vzhled" title="Přepnout světlý/tmavý režim">🌙</button><button id="settings" type="button" aria-label="Nastavení">⚙️</button></div>
-  </header>
-
-  <main id="app" aria-live="polite">
-    <div class="card">
-      <h2>Načítám aplikaci…</h2>
-      <p class="muted">Pokud tato zpráva zůstane, obnov stránku.</p>
-    </div>
-  </main>
-
-  <nav aria-label="Hlavní navigace">
-    <button type="button" data-page="home">🏠<span>Přehled</span></button>
-    <button type="button" data-page="add">➕<span>Odečet</span></button>
-    <button type="button" data-page="history">📋<span>Historie</span></button>
-    <button type="button" data-page="stats">📊<span>Statistiky</span></button>
-    <button type="button" data-page="settings">⚙️<span>Nastavení</span></button>
-  </nav>
-
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="simple.js?v=18"></script>
+  <header class="topbar"><div class="topbar-inner">
+    <div class="brand"><div class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 1 1 16 0M12 12l4-4M7 18h10M12 15h.01"/><circle cx="12" cy="12" r="1.5"/></svg></div><div><b>Můj odečet</b><small>Správa domácnosti</small></div></div>
+    <div class="header-actions"><button id="themeToggle" class="icon-btn" type="button" aria-label="Přepnout vzhled"></button><button id="settings" class="icon-btn" type="button" aria-label="Nastavení" title="Nastavení"></button></div>
+  </div></header>
+  <main id="app"><div class="card"><h2>Načítám aplikaci…</h2><p class="muted">Pokud tato zpráva zůstane, obnov stránku.</p></div></main>
+  <nav aria-label="Hlavní navigace"><div class="nav-inner">
+    <button type="button" data-page="home"><span class="nav-icon"></span><span>Přehled</span></button>
+    <button type="button" data-page="history"><span class="nav-icon"></span><span>Historie</span></button>
+    <button type="button" class="nav-add" data-page="add"><span class="nav-icon"></span><span>Odečet</span></button>
+    <button type="button" data-page="stats"><span class="nav-icon"></span><span>Statistiky</span></button>
+    <button type="button" data-page="settings"><span class="nav-icon"></span><span>Nastavení</span></button>
+  </div></nav>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script async src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="simple.js?v=20"></script>
 </body>
 </html>

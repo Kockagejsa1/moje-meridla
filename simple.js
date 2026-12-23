@@ -1,19 +1,68 @@
 const TYPES={elektrina:["⚡","Elektřina","kWh"],plyn:["🟠","Plyn","m³"],studena:["🔵","Studená voda","m³"],tepla:["🔴","Teplá voda","m³"]};
 let data={readings:[],enabled:["elektrina","plyn","studena","tepla"]};
 
-function load(){try{const x=JSON.parse(localStorage.getItem("mojeMeridla"));if(x&&Array.isArray(x.readings))data.readings=x.readings;if(x&&Array.isArray(x.enabled)&&x.enabled.length)data.enabled=x.enabled;}catch(e){}}
+function load(){try{const x=JSON.parse(localStorage.getItem("mojeMeridla"));if(x&&Array.isArray(x.readings)){data={...data,...x,readings:x.readings};const enabled=Array.isArray(x.enabled)?x.enabled.filter(t=>Object.hasOwn(TYPES,t)):[];data.enabled=enabled.length?[...new Set(enabled)]:Object.keys(TYPES);}}catch(e){}}
 function save(){try{localStorage.setItem("mojeMeridla",JSON.stringify(data));}catch(e){}}
 function latest(t){const r=data.readings.filter(x=>x.type===t).sort((a,b)=>String(a.date).localeCompare(String(b.date)));return r.length?r[r.length-1]:null;}
 function previousReading(t,r){return data.readings.filter(x=>x.type===t&&String(x.date)<String(r.date)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||null;}
+
+const ICONS={
+ home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ history:'<path d="M4 5h16M4 12h16M4 19h16"/><circle cx="6" cy="5" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="6" cy="19" r="1"/>',
+ add:'<path d="M12 5v14M5 12h14"/>',
+ stats:'<path d="M3 3v18h18M7 15l4-4 4 2 5-6"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/><circle cx="12" cy="12" r="8"/>',
+ moon:'<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>',
+ elektrina:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',
+ plyn:'<path d="M12 2c1 6 6 8 6 13a6 6 0 0 1-12 0c0-3 2-5 3-7 0 4 2 4 3 2 1-2 1-5 0-8z"/>',
+ studena:'<path d="M12 2c3 5 7 9 7 14a7 7 0 0 1-14 0c0-5 4-9 7-14z"/><path d="M8 16c0 2 1 3 3 4"/>',
+ tepla:'<path d="M12 2c3 5 7 9 7 14a7 7 0 0 1-14 0c0-5 4-9 7-14z"/><path d="M9 17c0-2 2-2 2-4s-1-2-1-3M14 17c0-2 2-2 2-4"/>',
+ camera:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 6 2-3h4l2 3"/><circle cx="12" cy="13" r="3.5"/>',
+ gallery:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 16 5-5 5 5 3-3 5 5"/>',
+ edit:'<path d="m14 5 5 5M4 20l5-1 12-12-5-5L4 14z"/>',
+ arrow:'<path d="M8 5l7 7-7 7"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
+ upload:'<path d="M12 17V5m-5 5 5-5 5 5M4 17v4h16v-4"/>',
+ back:'<path d="m15 5-7 7 7 7"/>'
+};
+function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[name]||'')+'</svg>';}
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function dateLabel(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Number(m[3])+'. '+Number(m[2])+'. '+m[1]:String(d||'—');}
+function monthLabel(d,short=false){const m=String(d).match(/^(\d{4})-(\d{2})$/);if(!m)return String(d);return new Intl.DateTimeFormat('cs-CZ',{month:short?'short':'long',year:'numeric'}).format(new Date(Number(m[1]),Number(m[2])-1,1));}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function num(v,max=3){return Number(v).toLocaleString('cs-CZ',{maximumFractionDigits:max});}
+function meterIcon(t){return '<span class="meter-icon '+t+'">'+icon(t)+'</span>';}
+function heading(title,sub){return '<div class="page-heading"><h1>'+title+'</h1><p>'+sub+'</p></div>';}
+function page(name){document.querySelectorAll('nav [data-page]').forEach(b=>{if(b.dataset.page===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});document.body.dataset.page=name;}
+let toastTimer;
+function notify(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true;},3000);}
+function go(name){({home,add,history,stats,settings}[name]||home)();window.scrollTo?.({top:0,behavior:'instant'});}
+function sortedReadings(type){return data.readings.filter(r=>r.type===type&&r.date&&Number.isFinite(Number(r.value))).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date)));}
+function monthlyData(readings){const monthly={},consumption=new Map();for(let i=1;i<readings.length;i++){const prev=readings[i-1],r=readings[i],diff=Number(r.value)-Number(prev.value);if(diff>=0){consumption.set(String(r.id),diff);const m=String(r.date).slice(0,7);monthly[m]=(monthly[m]||0)+diff;}}return {monthly,consumption};}
+function selectMeter(id,types,selected){return '<label class="sr-only" for="'+id+'">Vyber měřidlo</label><select class="meter-select" id="'+id+'">'+types.map(t=>'<option value="'+t+'" '+(t===selected?'selected':'')+'>'+esc(TYPES[t][1])+'</option>').join('')+'</select>';}
+function empty(title,body){return '<div class="card empty"><div class="empty-icon">'+icon('history')+'</div><strong>'+title+'</strong><p class="muted">'+body+'</p></div>';}
+function readingValue(v,unit){return '<span class="reading-number">'+num(v)+'</span> <small>'+esc(unit)+'</small>';}
+function validEntry(value,date,type){return TYPES[type]&&typeof value==='string'&&value.trim()!==''&&Number.isFinite(Number(value.trim().replace(',','.')))&&Number(value.trim().replace(',','.'))>=0&&/^\d{4}-\d{2}-\d{2}$/.test(date);}
+function newId(){return data.readings.reduce((max,r)=>Number.isFinite(Number(r.id))?Math.max(max,Number(r.id)+1):max,Date.now());}
+
+
 function home(){
- const a=document.getElementById("app");let h="<h2>Přehled</h2>";
- data.enabled.forEach(t=>{
-  const m=TYPES[t],r=latest(t),p=r?previousReading(t,r):null;
-  let consumption="";
-  if(r&&p){const d=Number(r.value)-Number(p.value);consumption=d>=0?"<div class='muted'>Spotřeba od předchozího odečtu: <b>"+d.toLocaleString('cs-CZ',{maximumFractionDigits:3})+" "+m[2]+"</b></div>":"<div class='muted'>Spotřebu nelze vypočítat (stav klesl).</div>";}
-  h+='<div class="card meter"><span class="icon">'+m[0]+'</span><div><b>'+m[1]+'</b><div class="muted">'+(r?"Poslední odečet: "+r.date:"bez odečtu")+'</div>'+consumption+'</div><span class="value">'+(r?r.value:"—")+" "+m[2]+"</span></div>";
+ page('home');const a=document.getElementById('app');
+ const total=data.readings.length,active=data.enabled.length,last=data.readings.slice().sort((x,y)=>String(y.date).localeCompare(String(x.date)))[0];
+ let html='<section class="hero"><div class="hero-top"><span class="eyebrow">'+icon('home')+' DOMÁCNOST</span><span class="hero-date">'+esc(dateLabel(today()))+'</span></div><h1>Přehled spotřeby</h1><p>Všechna měřidla na jednom místě.</p><div class="hero-metrics"><div><strong>'+active+'</strong><span>Aktivní měřidla</span></div><div><strong>'+total+'</strong><span>Uložené odečty</span></div><div><strong class="date-metric">'+esc(last?dateLabel(last.date):'—')+'</strong><span>Poslední odečet</span></div></div><button class="hero-action" id="newReading">'+icon('add')+' Přidat odečet</button></section>';
+ html+='<div class="section-title"><h2>Moje měřidla</h2><button class="text-btn" id="manageMeters">Spravovat '+icon('arrow')+'</button></div><div class="meter-grid">';
+ data.enabled.filter(t=>TYPES[t]).forEach(t=>{
+  const m=TYPES[t],r=latest(t),p=r?previousReading(t,r):null,d=r&&p?Number(r.value)-Number(p.value):null;
+  html+='<article class="card meter-card"><div class="meter-head">'+meterIcon(t)+'<span class="type-title">'+esc(m[1])+'</span></div><div class="mini-label">POSLEDNÍ STAV</div><div class="meter-reading">'+(r?readingValue(r.value,m[2]):'<span class="reading-number">—</span> <small>'+esc(m[2])+'</small>')+'</div><div class="muted meter-date">'+(r?esc(dateLabel(r.date)):'Zatím bez odečtu')+'</div><div class="meter-consumption"><span>Od minulého odečtu</span><strong>'+(d===null?'—':d<0?'Nelze určit':'+'+num(d)+' '+m[2])+'</strong></div><div class="meter-actions"><button type="button" class="text-btn" data-meter-history="'+t+'">Historie '+icon('arrow')+'</button><button type="button" class="round-add" aria-label="Přidat odečet: '+esc(m[1])+'" data-meter-add="'+t+'">'+icon('add')+'</button></div></article>';
  });
- h+='<div class="card"><b>Nový odečet</b><p class="muted">Vyfoť měřidlo nebo vyber fotografie z galerie.</p><button class="btn" id="newReading">➕ Přidat odečet</button></div>';a.innerHTML=h;document.getElementById("newReading").onclick=add;
+ html+='</div>';
+ if(last){const recent=data.readings.filter(r=>TYPES[r.type]).slice().sort((x,y)=>String(y.date).localeCompare(String(x.date))).slice(0,4);html+='<div class="section-title"><h2>Poslední odečty</h2><button class="text-btn" id="allHistory">Všechny '+icon('arrow')+'</button></div><div class="card compact-list">'+recent.map(r=>'<button class="recent-row" data-recent-type="'+r.type+'">'+meterIcon(r.type)+'<span><b>'+esc(TYPES[r.type][1])+'</b><small>'+esc(dateLabel(r.date))+'</small></span><strong>'+num(r.value)+' <small>'+TYPES[r.type][2]+'</small></strong>'+icon('arrow')+'</button>').join('')+'</div>'}
+ a.innerHTML=html;document.getElementById('newReading').onclick=()=>go('add');document.getElementById('manageMeters').onclick=()=>go('settings');
+ a.querySelectorAll('[data-meter-add]').forEach(b=>b.onclick=()=>{add(b.dataset.meterAdd);window.scrollTo?.(0,0)});
+ a.querySelectorAll('[data-meter-history],[data-recent-type]').forEach(b=>b.onclick=()=>{window._historyType=b.dataset.meterHistory||b.dataset.recentType;go('history')});
+ const all=document.getElementById('allHistory');if(all)all.onclick=()=>go('history');
 }
 function exifDate(file){
  return new Promise(resolve=>{
@@ -41,9 +90,10 @@ function exifDate(file){
 function guessType(text,name){
  const s=(text+" "+name).toLowerCase();
  if(/kwh|kw\/h|elektr|elektrom/.test(s))return "elektrina";
- if(/plyn|gas|m3|m³/.test(s))return "plyn";
  if(/tepl|hot water|tuv/.test(s))return "tepla";
  if(/vod|water|studen/.test(s))return "studena";
+ if(/plyn|gas/.test(s))return "plyn";
+ if(/m3|m³/.test(s)&&data.enabled.includes("plyn"))return "plyn";
  return data.enabled[0]||"elektrina";
 }
 function numberFromOCR(text){
@@ -58,96 +108,70 @@ async function processPhotos(files){
   const date=await exifDate(f);let text="";
   try{if(window.Tesseract){const r=await Tesseract.recognize(f,"eng",{logger:m=>{if(m.status==="recognizing text"&&m.progress)info.textContent="🔎 OCR "+(i+1)+"/"+files.length+" — "+Math.round(m.progress*100)+" %";}});text=r.data.text||"";}}catch(e){}
   const value=numberFromOCR(text);const type=guessType(text,f.name);
-  results.push({file:f,date:date||new Date().toISOString().slice(0,10),value,type,ocr:text});
+  results.push({file:f,date:date||today(),value,type,ocr:text});
  }
  return results;
 }
-function add(){
- const a=document.getElementById("app");let h="<h2>Nový odečet</h2><div class='card'>";
- h+="<label>Měřidlo</label><select id='type'>";data.enabled.forEach(t=>h+="<option value='"+t+"'>"+TYPES[t][0]+" "+TYPES[t][1]+"</option>");h+="</select>";
- h+="<label>Datum odečtu</label><input id='date' type='date'>";
- h+="<label>Stav</label><input id='value' inputmode='decimal' placeholder='např. 12345,6'>";
- h+="<label>Fotografie</label><div class='row photo-buttons'><button type='button' class='btn' id='cameraBtn'>📷 Fotoaparát</button><button type='button' class='btn secondary' id='galleryBtn'>🖼️ Galerie</button></div>";
- h+="<input id='cameraInput' type='file' accept='image/*' capture='environment' hidden><input id='galleryInput' type='file' accept='image/*' multiple hidden>";
- h+="<div id='photoInfo' class='muted'>Z galerie můžeš vybrat více fotografií najednou.</div><div id='photoResults'></div>";
- h+="<button class='btn' id='saveReading'>💾 Uložit</button></div>";a.innerHTML=h;
- document.getElementById("date").value=new Date().toISOString().slice(0,10);
- const cam=document.getElementById("cameraInput"),gal=document.getElementById("galleryInput"),info=document.getElementById("photoInfo");
- document.getElementById("cameraBtn").onclick=()=>cam.click();document.getElementById("galleryBtn").onclick=()=>gal.click();
- async function selected(files){
-  if(!files||!files.length)return;
-  const rs=await processPhotos(Array.from(files));const box=document.getElementById("photoResults");box.innerHTML="";
-  rs.forEach((r,i)=>{
-   const m=TYPES[r.type];box.innerHTML+="<div class='card'><b>"+m[0]+" "+m[1]+"</b><label>Datum z EXIF</label><input type='date' id='pd"+i+"' value='"+r.date+"'><label>Rozpoznaná hodnota</label><input id='pv"+i+"' value='"+r.value+"' inputmode='decimal'><label>Měřidlo</label><select id='pt"+i+"'>"+data.enabled.map(t=>"<option value='"+t+"' "+(t===r.type?"selected":"")+">"+TYPES[t][0]+" "+TYPES[t][1]+"</option>").join("")+"</select><div class='muted'>"+r.file.name+"</div></div>";
-  });
-  info.textContent="✅ Zpracováno "+rs.length+" fotografií. Zkontroluj údaje a ulož.";
-  window._photoResults=rs;
-  if(rs.length===1){document.getElementById("date").value=rs[0].date;if(rs[0].value)document.getElementById("value").value=rs[0].value;document.getElementById("type").value=rs[0].type;}
- }
+
+let photoSession=0;
+function add(preselected){
+ page('add');const session=++photoSession,a=document.getElementById('app');let photoResults=[];
+ const initial=data.enabled.includes(preselected)?preselected:data.enabled[0];
+ a.innerHTML=heading('Nový odečet','Zadej stav ručně nebo ho načti z fotografie.')+
+ '<section class="card photo-card"><div class="section-kicker">'+icon('camera')+' FOTO ODEČET</div><h2>Vyfotit měřidlo</h2><p class="muted">Rozpoznání čísla z fotografie. Před uložením hodnoty zkontroluj.</p><div class="photo-buttons"><button type="button" class="btn" id="cameraBtn">'+icon('camera')+' Fotoaparát</button><button type="button" class="btn secondary" id="galleryBtn">'+icon('gallery')+' Galerie</button></div><input id="cameraInput" type="file" accept="image/*" capture="environment" hidden><input id="galleryInput" type="file" accept="image/*" multiple hidden><p id="photoInfo" class="muted" role="status">Z galerie lze vybrat více fotografií.</p><div id="photoResults"></div></section>'+
+ '<form class="card entry-card" id="readingForm"><div class="section-kicker">'+icon('edit')+' RUČNÍ ZADÁNÍ</div><label for="type">Měřidlo</label><select id="type">'+data.enabled.filter(t=>TYPES[t]).map(t=>'<option value="'+t+'" '+(t===initial?'selected':'')+'>'+esc(TYPES[t][1])+'</option>').join('')+'</select><label for="date">Datum odečtu</label><input id="date" type="date" required value="'+today()+'"><label for="value">Stav měřidla <span class="muted" id="readingUnit"></span></label><div class="number-field"><input id="value" inputmode="decimal" autocomplete="off" placeholder="např. 12345,6"><span id="unitSuffix"></span></div><p id="previousState" class="muted"></p><button class="btn full" type="submit" id="saveReading">'+icon('check')+' Uložit odečet</button></form>';
+ const type=document.getElementById('type'),date=document.getElementById('date'),value=document.getElementById('value'),form=document.getElementById('readingForm'),cam=document.getElementById('cameraInput'),gal=document.getElementById('galleryInput'),info=document.getElementById('photoInfo'),box=document.getElementById('photoResults');
+ function refreshType(){const t=type.value,r=latest(t);document.getElementById('unitSuffix').textContent=TYPES[t][2];document.getElementById('previousState').textContent=r?'Poslední uložený stav: '+num(r.value)+' '+TYPES[t][2]+' ('+dateLabel(r.date)+')':'Pro měřidlo zatím nemáš uložený odečet.';}refreshType();type.onchange=refreshType;
+ document.getElementById('cameraBtn').onclick=()=>cam.click();document.getElementById('galleryBtn').onclick=()=>gal.click();
+ let pending=0;
+ async function selected(files){if(!files?.length)return;const request=++pending;photoResults=[];box.innerHTML='';form.hidden=true;try{const results=await processPhotos(Array.from(files));if(session!==photoSession||request!==pending||!box.isConnected)return;photoResults=results;
+ box.innerHTML=results.map((r,i)=>'<div class="photo-result"><div class="section-title"><b>Fotografie '+(i+1)+'</b><span class="muted">'+esc(r.file.name)+'</span></div><label for="pt'+i+'">Měřidlo</label><select id="pt'+i+'">'+data.enabled.map(t=>'<option value="'+t+'" '+(t===r.type?'selected':'')+'>'+esc(TYPES[t][1])+'</option>').join('')+'</select><label for="pd'+i+'">Datum odečtu</label><input type="date" id="pd'+i+'" value="'+esc(r.date)+'"><label for="pv'+i+'">Rozpoznaný stav</label><input id="pv'+i+'" value="'+esc(r.value)+'" inputmode="decimal" placeholder="Doplň stav ručně"></div>').join('')+'<div class="row"><button id="savePhotos" class="btn" type="button">'+icon('check')+' Uložit odečty ('+results.length+')</button><button class="btn secondary" id="cancelPhotos" type="button">Zrušit</button></div>';
+ info.textContent='Zpracováno '+results.length+' fotografií. Ověř měřidla, data a hodnoty.';
+ document.getElementById('cancelPhotos').onclick=()=>{photoResults=[];box.innerHTML='';form.hidden=false;cam.value='';gal.value='';info.textContent='Z galerie lze vybrat více fotografií.';};
+ document.getElementById('savePhotos').onclick=()=>{const entries=photoResults.map((_,i)=>({type:document.getElementById('pt'+i).value,date:document.getElementById('pd'+i).value,value:document.getElementById('pv'+i).value}));if(entries.some(e=>!validEntry(e.value,e.date,e.type))){alert('Zkontroluj všechny hodnoty a data. Každý odečet musí být vyplněný.');return;}const id=newId();entries.forEach((e,i)=>data.readings.push({...e,id:id+i,value:Number(e.value.trim().replace(',','.'))}));save();go('home');notify('Odečty uloženy');};
+ }catch(e){if(box.isConnected&&request===pending){form.hidden=false;info.textContent='Fotografii se nepodařilo načíst. Zkus to znovu nebo zadej odečet ručně.';}}}
  cam.onchange=()=>selected(cam.files);gal.onchange=()=>selected(gal.files);
- document.getElementById("saveReading").onclick=function(){
-  const rs=window._photoResults||[];
-  if(rs.length){
-   rs.forEach((r,i)=>{const v=document.getElementById("pv"+i).value.replace(",","."),d=document.getElementById("pd"+i).value,t=document.getElementById("pt"+i).value;if(v&&!isNaN(v))data.readings.push({id:Date.now()+i,type:t,date:d,value:Number(v)});});
-   save();home();return;
-  }
-  const v=document.getElementById("value").value.replace(",",".");if(!v||isNaN(v)){alert("Zadej platnou hodnotu.");return;}
-  data.readings.push({id:Date.now(),type:document.getElementById("type").value,date:document.getElementById("date").value,value:Number(v)});save();home();
- };
+ form.onsubmit=e=>{e.preventDefault();if(!validEntry(value.value,date.value,type.value)){alert('Zadej platný nezáporný stav měřidla a datum.');return;}data.readings.push({id:newId(),type:type.value,date:date.value,value:Number(value.value.trim().replace(',','.'))});save();go('home');notify('Odečet uložen');};
 }
+
 function history(){
- const a=document.getElementById("app");
- const types=Object.keys(TYPES).filter(t=>data.readings.some(r=>r.type===t)||data.enabled.includes(t));
- const chosen=window._historyType&&types.includes(window._historyType)?window._historyType:(types[0]||data.enabled[0]||"elektrina");
- const readings=data.readings.filter(r=>r.type===chosen&&r.date&&Number.isFinite(Number(r.value))).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date)));
- const consumptionById={},monthly={};
- for(let i=1;i<readings.length;i++){
-  const prev=readings[i-1],cur=readings[i],diff=Number(cur.value)-Number(prev.value);
-  if(diff>=0){consumptionById[String(cur.id)]=diff;const month=String(cur.date).slice(0,7);monthly[month]=(monthly[month]||0)+diff;}
- }
- let h="<h2>Historie odečtů</h2><div class='card'><label for='historyType'>Vyber měřidlo</label><select id='historyType'>";
- types.forEach(t=>h+="<option value='"+t+"' "+(t===chosen?"selected":"")+">"+TYPES[t][0]+" "+TYPES[t][1]+"</option>");
- h+="</select></div>";
- if(!readings.length)h+="<div class='card muted'>Pro toto měřidlo zatím nejsou uložené žádné odečty.</div>";
- else {
-  h+="<div class='card'><b>Měsíční spotřeba</b>";
-  const months=Object.keys(monthly).sort().reverse();
-  if(!months.length)h+="<p class='muted'>Pro výpočet spotřeby je potřeba alespoň dvojice odečtů.</p>";
-  months.forEach(m=>h+="<div class='history-month'><b>"+m+"</b><div class='value'>"+monthly[m].toLocaleString('cs-CZ',{maximumFractionDigits:3})+" "+TYPES[chosen][2]+"</div></div>");
-  h+="</div><h3>Jednotlivé odečty</h3>";
-  readings.slice().reverse().forEach(r=>{
-   const m=TYPES[r.type],has=Object.prototype.hasOwnProperty.call(consumptionById,String(r.id));
-   h+="<div class='card'><b>"+m[0]+" "+m[1]+"</b><div>"+r.date+"</div><div class='value'>"+r.value+" "+m[2]+"</div>";
-   if(has)h+="<div class='muted'>Spotřeba od předchozího odečtu: <b>"+consumptionById[String(r.id)].toLocaleString('cs-CZ',{maximumFractionDigits:3})+" "+m[2]+"</b></div>";
-   else if(readings[0].id!==r.id)h+="<div class='muted'>Spotřebu nelze vypočítat (stav klesl).</div>";
-   h+="<button class='btn secondary' data-edit-reading='"+r.id+"'>✏️ Upravit</button></div>";
+ page('history');const a=document.getElementById('app'),types=Object.keys(TYPES).filter(t=>data.readings.some(r=>r.type===t)||data.enabled.includes(t));
+ const chosen=types.includes(window._historyType)?window._historyType:types[0]||'elektrina';
+ const readings=sortedReadings(chosen),m=TYPES[chosen],{monthly,consumption}=monthlyData(readings),months=Object.keys(monthly).sort().reverse();
+ let html=heading('Historie odečtů','Všechny záznamy a spotřeba v čase.')+'<section class="card filter-card">'+meterIcon(chosen)+'<div>'+selectMeter('historyType',types,chosen)+'<span class="muted">'+readings.length+' uložených odečtů</span></div></section>';
+ if(!readings.length)html+=empty('Zatím žádné odečty','Přidej první odečet tohoto měřidla.')+'<button class="btn full" id="historyAdd">'+icon('add')+' Přidat odečet</button>';
+ else{
+  const latestMonth=months[0];
+  html+='<div class="summary-pair"><div class="card summary-card"><span class="mini-label">POSLEDNÍ STAV</span><strong>'+num(readings.at(-1).value)+' <small>'+m[2]+'</small></strong><span class="muted">'+esc(dateLabel(readings.at(-1).date))+'</span></div><div class="card summary-card"><span class="mini-label">POSLEDNÍ MĚSÍC</span><strong>'+(latestMonth?num(monthly[latestMonth])+' <small>'+m[2]+'</small>':'—')+'</strong><span class="muted">'+(latestMonth?esc(monthLabel(latestMonth)):'Potřeba dvou odečtů')+'</span></div></div>';
+  if(months.length)html+='<details class="card monthly-details"><summary><b>Měsíční spotřeba</b><span>'+months.length+' měs.</span></summary>'+months.map(mo=>'<div class="monthly-row"><span>'+esc(monthLabel(mo))+'</span><b>'+num(monthly[mo])+' '+m[2]+'</b></div>').join('')+'<p class="muted">Rozdíl se přiřazuje k měsíci novějšího odečtu.</p></details>';
+  html+='<div class="section-title"><h2>Jednotlivé odečty</h2><button class="text-btn" id="historyAdd">'+icon('add')+' Nový</button></div><div class="reading-list">';
+  readings.slice().reverse().forEach((r,i)=>{
+   const has=consumption.has(String(r.id)),delta=has?'<span class="delta">+'+num(consumption.get(String(r.id)))+' '+m[2]+'</span>':readings[0]===r?'<span class="muted">Výchozí stav</span>':'<span class="muted">Pokles stavu</span>';
+   html+='<article class="card log-card"><div class="log-top"><div><span class="log-date">'+esc(dateLabel(r.date))+'</span><strong>'+num(r.value)+' <small>'+m[2]+'</small></strong></div><button class="icon-btn edit-btn" aria-label="Upravit odečet '+esc(dateLabel(r.date))+'" data-edit-reading="'+esc(r.id)+'">'+icon('edit')+'</button></div><div class="log-bottom"><span>Spotřeba</span>'+delta+'</div></article>';
   });
+  html+='</div>';
  }
- a.innerHTML=h;
- document.getElementById("historyType").onchange=function(){window._historyType=this.value;history();};
- a.querySelectorAll("[data-edit-reading]").forEach(b=>b.onclick=()=>editReading(b.dataset.editReading));
+ a.innerHTML=html;document.getElementById('historyType').onchange=e=>{window._historyType=e.target.value;history();};
+ const b=document.getElementById('historyAdd');if(b)b.onclick=()=>{if(data.enabled.includes(chosen))add(chosen);else go("settings");};
+ a.querySelectorAll('[data-edit-reading]').forEach(b=>b.onclick=()=>editReading(b.dataset.editReading));
 }
-function editReading(id){const r=data.readings.find(x=>String(x.id)===String(id));if(!r)return;const a=document.getElementById("app");let h="<h2>Upravit odečet</h2><div class='card'><label>Měřidlo</label><select id='editType'>";data.enabled.forEach(t=>h+="<option value='"+t+"' "+(t===r.type?"selected":"")+">"+TYPES[t][0]+" "+TYPES[t][1]+"</option>");if(!data.enabled.includes(r.type))h+="<option value='"+r.type+"' selected>"+TYPES[r.type][0]+" "+TYPES[r.type][1]+"</option>";h+="</select><label>Datum odečtu</label><input id='editDate' type='date' value='"+r.date+"'><label>Stav měřidla</label><input id='editValue' inputmode='decimal' value='"+r.value+"'><div class='row'><button class='btn' id='saveEdit'>💾 Uložit změny</button><button class='btn secondary' id='cancelEdit'>Zrušit</button></div></div>";a.innerHTML=h;document.getElementById("saveEdit").onclick=function(){const v=document.getElementById("editValue").value.trim().replace(",","."),d=document.getElementById("editDate").value,t=document.getElementById("editType").value;if(!v||!Number.isFinite(Number(v))||Number(v)<0){alert("Zadej platný nezáporný stav měřidla.");return;}if(!d){alert("Vyber datum odečtu.");return;}r.value=Number(v);r.date=d;r.type=t;save();history();};document.getElementById("cancelEdit").onclick=history;}
+function editReading(id){const r=data.readings.find(x=>String(x.id)===String(id));if(!r)return;page('history');const a=document.getElementById('app'),types=[...new Set([...data.enabled,r.type])].filter(t=>TYPES[t]);
+ a.innerHTML='<button class="text-btn back-btn" id="backHistory">'+icon('back')+' Historie</button>'+heading('Upravit odečet','Změň pouze údaje tohoto záznamu.')+'<form class="card entry-card" id="editForm"><label for="editType">Měřidlo</label><select id="editType">'+types.map(t=>'<option value="'+t+'" '+(t===r.type?'selected':'')+'>'+esc(TYPES[t][1])+'</option>').join('')+'</select><label for="editDate">Datum</label><input id="editDate" type="date" required value="'+esc(r.date)+'"><label for="editValue">Stav měřidla</label><input id="editValue" inputmode="decimal" value="'+esc(r.value)+'"><div class="row"><button class="btn" type="submit" id="saveEdit">'+icon('check')+' Uložit změny</button><button type="button" class="btn secondary" id="cancelEdit">Zrušit</button></div></form>';
+ const cancel=()=>go('history');document.getElementById('backHistory').onclick=cancel;document.getElementById('cancelEdit').onclick=cancel;document.getElementById('editForm').onsubmit=e=>{e.preventDefault();const v=document.getElementById('editValue').value,d=document.getElementById('editDate').value,t=document.getElementById('editType').value;if(!validEntry(v,d,t)){alert('Zkontroluj datum a nezápornou hodnotu.');return;}r.value=Number(v.trim().replace(',','.'));r.date=d;r.type=t;window._historyType=t;save();go('history');notify('Změny uloženy');};
+}
 function stats(){
- const a=document.getElementById("app");
- const typeList=data.enabled.filter(t=>TYPES[t]);
- const chosen=window._statsType&&typeList.includes(window._statsType)?window._statsType:(typeList[0]||"elektrina");
- const readings=data.readings.filter(r=>r.type===chosen&&r.date&&Number.isFinite(Number(r.value))).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date)));
- const monthly={};
- for(let i=1;i<readings.length;i++){const prev=readings[i-1],cur=readings[i],cons=Number(cur.value)-Number(prev.value);if(cons<0)continue;const month=String(cur.date).slice(0,7);monthly[month]=(monthly[month]||0)+cons;}
- const months=Object.keys(monthly).sort().slice(-12),vals=months.map(m=>monthly[m]),max=Math.max(1,...vals);
- let h="<h2>Statistiky spotřeby</h2><div class='card'><label for='statsType'>Vyber měřidlo</label><select id='statsType'>";
- typeList.forEach(t=>h+="<option value='"+t+"' "+(t===chosen?"selected":"")+">"+TYPES[t][0]+" "+TYPES[t][1]+"</option>");
- h+="</select><p class='muted'>Měsíční spotřeba se počítá z rozdílu po sobě jdoucích odečtů a přiřazuje se k měsíci novějšího odečtu.</p></div>";
- if(months.length){h+="<div class='card'><b>"+TYPES[chosen][0]+" "+TYPES[chosen][1]+" — měsíční spotřeba</b><div class='bar-chart' role='img' aria-label='Sloupcový graf měsíční spotřeby'>";
- months.forEach((m,i)=>{const v=monthly[m],prev=i?monthly[months[i-1]]:null;let cmp="";if(prev!==null){if(v>prev)cmp="<div class='muted danger'>▲ "+(((v-prev)/(prev||1))*100).toFixed(0)+" %</div>";else if(v<prev)cmp="<div class='muted ok'>▼ "+(((prev-v)/(prev||1))*100).toFixed(0)+" %</div>";else cmp="<div class='muted'>beze změny</div>";}
- h+="<div class='bar-col'><b>"+Number(v.toFixed(2))+" "+TYPES[chosen][2]+"</b><div class='bar-track'><div class='bar-fill' style='height:"+Math.max(3,(v/max)*100)+"%'></div></div><span>"+m.slice(5)+"/"+m.slice(0,4)+"</span>"+cmp+"</div>";});
- h+="</div></div>";const sorted=months.slice().sort((x,y)=>monthly[x]-monthly[y]),lm=months[months.length-1],lv=monthly[lm];
- h+="<div class='card'><b>Vyhodnocení</b><p>Poslední zaznamenaná měsíční spotřeba: <strong>"+lv.toFixed(2)+" "+TYPES[chosen][2]+"</strong> ("+lm+").</p>";
- if(months.length>1){const pm=months[months.length-2],pv=monthly[pm],diff=lv-pv,pct=pv?Math.abs(diff/pv*100):0;h+="<p>"+(diff>0?"Spotřeba vzrostla":diff<0?"Spotřeba klesla":"Spotřeba se nezměnila")+" oproti "+pm+(diff!==0?" o "+pct.toFixed(1)+" %":"")+".</p><p>Nejnižší spotřeba: <b>"+sorted[0]+" — "+monthly[sorted[0]].toFixed(2)+" "+TYPES[chosen][2]+"</b>.</p><p>Nejvyšší spotřeba: <b>"+sorted[sorted.length-1]+" — "+monthly[sorted[sorted.length-1]].toFixed(2)+" "+TYPES[chosen][2]+"</b>.</p>";}
- h+="</div>";
- }else h+="<div class='card'>Pro graf zatím nejsou dostatečné údaje. Zadej alespoň dva odečty stejného měřidla s různými daty.</div>";
- a.innerHTML=h;document.getElementById("statsType").onchange=function(){window._statsType=this.value;stats();};
+ page('stats');const a=document.getElementById('app'),types=Object.keys(TYPES).filter(t=>data.enabled.includes(t)||data.readings.some(r=>r.type===t));
+ const chosen=types.includes(window._statsType)?window._statsType:types[0]||'elektrina',m=TYPES[chosen],readings=sortedReadings(chosen),{monthly}=monthlyData(readings);
+ const months=Object.keys(monthly).sort().slice(-12),max=Math.max(1,...months.map(mo=>monthly[mo]));
+ let html=heading('Statistiky','Sleduj vývoj spotřeby jednotlivých měřidel.')+'<section class="card filter-card">'+meterIcon(chosen)+'<div>'+selectMeter('statsType',types,chosen)+'<span class="muted">Posledních až 12 zaznamenaných měsíců</span></div></section>';
+ if(months.length){const lm=months.at(-1),lv=monthly[lm],pm=months.at(-2),pv=pm?monthly[pm]:null,diff=pv===null?null:lv-pv;
+ const compare=diff===null?'První vypočtený měsíc':diff===0?'Beze změny':pv===0?'Rozdíl '+(diff>0?'+':'')+num(diff)+' '+m[2]:(diff>0?'+':'−')+num(Math.abs(diff/pv*100),1)+' % proti '+monthLabel(pm,true);
+ const sorted=months.slice().sort((x,y)=>monthly[x]-monthly[y]);
+ html+='<section class="card stats-hero"><span class="mini-label">POSLEDNÍ MĚSÍC • '+esc(monthLabel(lm).toLocaleUpperCase('cs'))+'</span><div class="stats-number">'+num(lv)+' <small>'+m[2]+'</small></div><span class="change '+(diff>0?'up':diff<0?'down':'')+'">'+esc(compare)+'</span></section>';
+ html+='<section class="card chart-card"><div class="section-title"><h2>Měsíční spotřeba</h2><span class="unit-chip">'+m[2]+'</span></div><div class="bar-chart" role="img" aria-label="Graf měsíční spotřeby pro '+esc(m[1])+'">'+months.map((mo,i)=>'<div class="bar-col" title="'+esc(monthLabel(mo)+': '+num(monthly[mo])+' '+m[2])+'"><strong>'+num(monthly[mo],2)+'</strong><div class="bar-track"><div class="bar-fill '+(i===months.length-1?'last':'')+'" style="height:'+Math.max(0,monthly[mo]/max*100)+'%"></div></div><span>'+esc(monthLabel(mo,true))+'</span></div>').join('')+'</div><p class="muted chart-note">Rozdíl dvou po sobě jdoucích odečtů je přiřazen k měsíci novějšího odečtu. Pokud některý měsíc chybí, graf neznamená nulovou spotřebu.</p></section>';
+ html+='<div class="summary-pair"><div class="card summary-card"><span class="mini-label">NEJNIŽŠÍ SPOTŘEBA</span><strong>'+num(monthly[sorted[0]])+' <small>'+m[2]+'</small></strong><span class="muted">'+esc(monthLabel(sorted[0]))+'</span></div><div class="card summary-card"><span class="mini-label">NEJVYŠŠÍ SPOTŘEBA</span><strong>'+num(monthly[sorted.at(-1)])+' <small>'+m[2]+'</small></strong><span class="muted">'+esc(monthLabel(sorted.at(-1)))+'</span></div></div>';
+ }else html+=empty('Zatím málo údajů','Pro výpočet spotřeby zadej alespoň dva odečty stejného měřidla.')+'<button class="btn full" id="statsAdd">'+icon('add')+' Přidat odečet</button>';
+ a.innerHTML=html;document.getElementById('statsType').onchange=e=>{window._statsType=e.target.value;stats();};const b=document.getElementById('statsAdd');if(b)b.onclick=()=>{if(data.enabled.includes(chosen))add(chosen);else go('settings');};
 }
 function downloadFile(blob,name){const u=URL.createObjectURL(blob),x=document.createElement("a");x.href=u;x.download=name;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 function exportJSON(){downloadFile(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"moje-odecet-zaloha.json");}
@@ -210,13 +234,13 @@ function importExcelFile(file){
  reader.readAsArrayBuffer(file);
 }
 function settings(){
- const a=document.getElementById("app");let h="<h2>Nastavení</h2><div class='card'><b>Barva aplikace</b><p class='muted'>Vyber barvu horní lišty, tlačítek a grafů.</p><div class='accent-options'>";
+ page('settings');const a=document.getElementById("app");let h=heading('Nastavení','Přizpůsob si měřidla, vzhled a zálohu dat.')+"<div class='card'><b>Barva aplikace</b><p class='muted'>Vyber hlavní barvu aplikace, tlačítek a grafů.</p><div class='accent-options'>";
  const accents={blue:["Modrá","#1565c0"],yellow:["Žlutá","#d6a400"],red:["Červená","#d32f2f"],orange:["Oranžová","#ef6c00"],pastelblue:["Pastelově modrá","#80c4e8"],green:["Zelená","#2e8b57"]};
  const currentAccent=readAccent();
  Object.keys(accents).forEach(k=>h+="<button type='button' class='accent-choice' data-accent-choice='"+k+"' aria-pressed='"+(k===currentAccent?"true":"false")+"' title='"+accents[k][0]+"' style='--swatch:"+accents[k][1]+"'><span class='accent-dot'></span><span>"+accents[k][0]+"</span>"+(k===currentAccent?" ✓":"")+"</button>");
  h+="</div></div><div class='card'><b>Zobrazená měřidla</b>";
- Object.keys(TYPES).forEach(t=>{const active=data.enabled.indexOf(t)>=0;h+="<div class='meter-order-row'><label><input type='checkbox' data-meter='"+t+"' "+(active?"checked":"")+"> "+TYPES[t][0]+" "+TYPES[t][1]+"</label><div class='meter-order-buttons'>"+(active?"<button type='button' class='order-btn' data-move-meter='"+t+"' data-direction='-1' aria-label='Posunout "+TYPES[t][1]+" nahoru' "+(data.enabled.indexOf(t)===0?"disabled":"")+">▲</button><button type='button' class='order-btn' data-move-meter='"+t+"' data-direction='1' aria-label='Posunout "+TYPES[t][1]+" dolů' "+(data.enabled.indexOf(t)===data.enabled.length-1?"disabled":"")+">▼</button>":"")+"</div></div>";});
- h+="<p class='muted'>Pořadí nastav šipkami. Změna se uloží automaticky.</p></div><div class='card'><b>Záloha a obnova</b><p class='muted'>Záloha obsahuje odečty a nastavení měřidel, nikoli fotografie. Import nahradí stávající data.</p><button class='btn' id='exportJSON'>⬇️ Export do JSON</button><button class='btn secondary' id='importJSON'>⬆️ Import z JSON</button><input id='jsonFile' type='file' accept='.json,application/json' hidden><hr><button class='btn' id='exportExcel'>📊 Export do Excelu (.xlsx)</button><button class='btn secondary' id='importExcel'>📥 Import z Excelu (.xlsx)</button><input id='excelFile' type='file' accept='.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' hidden></div>";
+ Object.keys(TYPES).forEach(t=>{const active=data.enabled.indexOf(t)>=0;h+="<div class='meter-order-row'><label><input type='checkbox' data-meter='"+t+"' "+(active?"checked":"")+"> "+meterIcon(t)+" "+TYPES[t][1]+"</label><div class='meter-order-buttons'>"+(active?"<button type='button' class='order-btn' data-move-meter='"+t+"' data-direction='-1' aria-label='Posunout "+TYPES[t][1]+" nahoru' "+(data.enabled.indexOf(t)===0?"disabled":"")+">▲</button><button type='button' class='order-btn' data-move-meter='"+t+"' data-direction='1' aria-label='Posunout "+TYPES[t][1]+" dolů' "+(data.enabled.indexOf(t)===data.enabled.length-1?"disabled":"")+">▼</button>":"")+"</div></div>";});
+ h+="<p class='muted'>Pořadí nastav šipkami. Změna se uloží automaticky.</p></div><div class='card'><b>Záloha a obnova</b><p class='muted'>Záloha obsahuje odečty a nastavení měřidel, nikoli fotografie. Import nahradí stávající data.</p><button class='btn' id='exportJSON'>Export do JSON</button><button class='btn secondary' id='importJSON'>Import z JSON</button><input id='jsonFile' type='file' accept='.json,application/json' hidden><hr><button class='btn' id='exportExcel'>Export do Excelu (.xlsx)</button><button class='btn secondary' id='importExcel'>Import z Excelu (.xlsx)</button><input id='excelFile' type='file' accept='.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' hidden></div>";
  a.innerHTML=h;
  a.querySelectorAll("[data-accent-choice]").forEach(b=>b.onclick=()=>{applyAccent(b.dataset.accentChoice);settings();});
  a.querySelectorAll("[data-meter]").forEach(c=>c.onchange=function(){const checked=Object.keys(TYPES).filter(t=>a.querySelector("[data-meter='"+t+"']").checked);if(!checked.length){this.checked=true;return;}const next=data.enabled.filter(t=>checked.includes(t));Object.keys(TYPES).forEach(t=>{if(checked.includes(t)&&!next.includes(t))next.push(t);});data.enabled=next;save();settings();});
@@ -233,8 +257,8 @@ function readAccent(){try{const v=localStorage.getItem("mojeMeridlaAccent");retu
 function applyAccent(key){const chosen=ACCENTS[key]?key:"blue";document.body.dataset.accent=chosen;try{localStorage.setItem("mojeMeridlaAccent",chosen);}catch(e){}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=ACCENTS[chosen];}
 function applyTheme(theme){
  const chosen=theme==="dark"?"dark":"light";document.body.dataset.theme=chosen;
- const b=document.getElementById("themeToggle");if(b){b.textContent=chosen==="dark"?"☀️":"🌙";b.setAttribute("aria-label",chosen==="dark"?"Zapnout světlý režim":"Zapnout tmavý režim");b.title=chosen==="dark"?"Zapnout světlý režim":"Zapnout tmavý režim";}
+ const b=document.getElementById("themeToggle");if(b){b.innerHTML=icon(chosen==="dark"?"sun":"moon");b.setAttribute("aria-label",chosen==="dark"?"Zapnout světlý režim":"Zapnout tmavý režim");b.title=chosen==="dark"?"Zapnout světlý režim":"Zapnout tmavý režim";}
  applyAccent(readAccent());
 }
 function toggleTheme(){const next=document.body.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("mojeMeridlaTheme",next);}catch(e){}applyTheme(next);}
-document.addEventListener("DOMContentLoaded",function(){load();let theme="light";try{theme=localStorage.getItem("mojeMeridlaTheme")||"light";}catch(e){}applyTheme(theme);applyAccent(readAccent());document.getElementById("themeToggle").onclick=toggleTheme;document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){if(b.dataset.page==="home")home();if(b.dataset.page==="add")add();if(b.dataset.page==="history")history();if(b.dataset.page==="stats")stats();if(b.dataset.page==="settings")settings();};});document.getElementById("settings").onclick=settings;home();});
+document.addEventListener("DOMContentLoaded",function(){load();let theme="light";try{theme=localStorage.getItem("mojeMeridlaTheme")||"light";}catch(e){}applyTheme(theme);document.getElementById("themeToggle").onclick=toggleTheme;document.querySelectorAll("nav button").forEach(b=>{b.querySelector('.nav-icon').innerHTML=icon(b.dataset.page);b.onclick=()=>go(b.dataset.page);});const config=document.getElementById("settings");config.innerHTML=icon('settings');config.onclick=()=>go('settings');home();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});});
