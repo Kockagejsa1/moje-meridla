@@ -159,19 +159,62 @@ function editReading(id){const r=data.readings.find(x=>String(x.id)===String(id)
  a.innerHTML='<button class="text-btn back-btn" id="backHistory">'+icon('back')+' Historie</button>'+heading('Upravit odečet','Změň pouze údaje tohoto záznamu.')+'<form class="card entry-card" id="editForm"><label for="editType">Měřidlo</label><select id="editType">'+types.map(t=>'<option value="'+t+'" '+(t===r.type?'selected':'')+'>'+esc(TYPES[t][1])+'</option>').join('')+'</select><label for="editDate">Datum</label><input id="editDate" type="date" required value="'+esc(r.date)+'"><label for="editValue">Stav měřidla</label><input id="editValue" inputmode="decimal" value="'+esc(r.value)+'"><div class="row"><button class="btn" type="submit" id="saveEdit">'+icon('check')+' Uložit změny</button><button type="button" class="btn secondary" id="cancelEdit">Zrušit</button></div></form>';
  const cancel=()=>go('history');document.getElementById('backHistory').onclick=cancel;document.getElementById('cancelEdit').onclick=cancel;document.getElementById('editForm').onsubmit=e=>{e.preventDefault();const v=document.getElementById('editValue').value,d=document.getElementById('editDate').value,t=document.getElementById('editType').value;if(!validEntry(v,d,t)){alert('Zkontroluj datum a nezápornou hodnotu.');return;}r.value=Number(v.trim().replace(',','.'));r.date=d;r.type=t;window._historyType=t;save();go('history');notify('Změny uloženy');};
 }
+
+function chartStep(max){
+ if(!Number.isFinite(max)||max<=0)return 1;
+ const rough=max/4,power=10**Math.floor(Math.log10(rough)),normalized=rough/power;
+ const chosen=[1,2,2.5,5,10].find(n=>n>=normalized)||10;
+ return chosen*power;
+}
+function axisNumber(v){
+ if(v>=1000000)return num(v/1000000,1)+' mil.';
+ if(v>=1000)return num(v/1000,1)+' tis.';
+ return num(v,v<1?5:3);
+}
+function monthOrdinal(value){const [y,m]=value.split('-').map(Number);return y*12+m;}
+function graphMarkup(months,monthly,unit,mode,selected){
+ const W=350,H=225,left=49,right=10,top=13,bottom=188,plot=W-left-right,high=bottom-top;
+ const peak=Math.max(0,...months.map(m=>monthly[m])),step=chartStep(peak),ceiling=step*4;
+ const width=plot/months.length,barWidth=Math.min(32,width*.62);
+ const points=months.map((m,i)=>({m,x:left+width*(i+.5),y:bottom-(monthly[m]/ceiling)*high,v:monthly[m]}));
+ const selectedPoint=points.find(p=>p.m===selected)||points.at(-1),grid=Array.from({length:5},(_,i)=>{const y=bottom-i*high/4;return '<line class="axis-grid" x1="'+left+'" y1="'+y+'" x2="'+(W-right)+'" y2="'+y+'"/><text class="axis-label" text-anchor="end" x="'+(left-6)+'" y="'+(y+4)+'">'+esc(axisNumber(step*i))+'</text>';}).join('');
+ const xLabels=points.map((p,i)=>{const spacing=months.length<=6?1:Math.ceil((months.length-1)/5);if(i!==0&&i!==months.length-1&&(i%spacing!==0||months.length-1-i<spacing*.6))return '';return '<text class="axis-label month-axis" text-anchor="middle" x="'+p.x+'" y="'+(bottom+19)+'">'+esc(p.m.slice(5)+'/'+p.m.slice(2,4))+'</text>';}).join('');
+ let shapes='';
+ if(mode==='bars'){shapes=points.map(p=>{const h=Math.max(0,bottom-p.y);return '<rect class="graph-bar '+(p.m===selected?'selected':'')+'" x="'+(p.x-barWidth/2)+'" y="'+p.y+'" width="'+barWidth+'" height="'+h+'" rx="'+Math.min(5,h/2)+'"/>'+(h===0?'<circle class="zero-dot" cx="'+p.x+'" cy="'+bottom+'" r="2.5"/>':'');}).join('');}
+ else{
+  // Missing calendar months are gaps, not zero readings or interpolated trend.
+  const groups=[];for(const p of points){const g=groups.at(-1);if(g&&monthOrdinal(p.m)-monthOrdinal(g.at(-1).m)===1)g.push(p);else groups.push([p]);}
+  shapes=groups.map(g=>{const d=g.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');if(g.length===1)return '';return '<path class="trend-area" d="'+d+' L'+g.at(-1).x+' '+bottom+' L'+g[0].x+' '+bottom+' Z" fill="url(#chartFade)"/><path class="trend-path" d="'+d+'"/>';}).join('');
+  shapes+=points.map(p=>'<circle class="graph-dot '+(p.m===selected?'selected':'')+'" cx="'+p.x+'" cy="'+p.y+'" r="'+(p.m===selected?5:3.3)+'"/>').join('');
+ }
+ const focus=selectedPoint?'<line class="selected-guide" x1="'+selectedPoint.x+'" y1="'+top+'" x2="'+selectedPoint.x+'" y2="'+bottom+'"/>':'';
+ const hits=points.map(p=>'<rect class="chart-hit" data-chart-month="'+esc(p.m)+'" x="'+(p.x-width/2)+'" y="'+top+'" width="'+width+'" height="'+(high+17)+'"><title>'+esc(monthLabel(p.m)+': '+num(p.v)+' '+unit)+'</title></rect>').join('');
+ return '<svg class="consumption-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc((mode==='bars'?'Sloupcový':'Spojnicový')+' graf měsíční spotřeby v '+unit)+'"><defs><linearGradient id="chartFade" x1="0%" x2="0%" y1="0%" y2="100%"><stop offset="0%" stop-color="var(--chart-color)" stop-opacity=".2"/><stop offset="100%" stop-color="var(--chart-color)" stop-opacity=".015"/></linearGradient></defs>'+grid+focus+shapes+xLabels+hits+'</svg>';
+}
+function chartMode(){try{return localStorage.getItem('mojeMeridlaChartMode')==='bars'?'bars':'trend';}catch{return 'trend';}}
+function chartRange(){return window._statsRange===6?6:12;}
 function stats(){
  page('stats');const a=document.getElementById('app'),types=Object.keys(TYPES).filter(t=>data.enabled.includes(t)||data.readings.some(r=>r.type===t));
  const chosen=types.includes(window._statsType)?window._statsType:types[0]||'elektrina',m=TYPES[chosen],readings=sortedReadings(chosen),{monthly}=monthlyData(readings);
- const months=Object.keys(monthly).sort().slice(-12),max=Math.max(1,...months.map(mo=>monthly[mo]));
- let html=heading('Statistiky','Sleduj vývoj spotřeby jednotlivých měřidel.')+'<section class="card filter-card">'+meterIcon(chosen)+'<div>'+selectMeter('statsType',types,chosen)+'<span class="muted">Posledních až 12 zaznamenaných měsíců</span></div></section>';
+ const months=Object.keys(monthly).sort().slice(-chartRange());let mode=chartMode();let selected=months.includes(window._chartMonth)?window._chartMonth:months.at(-1);
+ let html=heading('Statistiky','Sleduj vývoj spotřeby jednotlivých měřidel.')+'<section class="card filter-card">'+meterIcon(chosen)+'<div>'+selectMeter('statsType',types,chosen)+'<span class="muted">Vývoj zaznamenané měsíční spotřeby</span></div></section>';
  if(months.length){const lm=months.at(-1),lv=monthly[lm],pm=months.at(-2),pv=pm?monthly[pm]:null,diff=pv===null?null:lv-pv;
  const compare=diff===null?'První vypočtený měsíc':diff===0?'Beze změny':pv===0?'Rozdíl '+(diff>0?'+':'')+num(diff)+' '+m[2]:(diff>0?'+':'−')+num(Math.abs(diff/pv*100),1)+' % proti '+monthLabel(pm,true);
  const sorted=months.slice().sort((x,y)=>monthly[x]-monthly[y]);
  html+='<section class="card stats-hero"><span class="mini-label">POSLEDNÍ MĚSÍC • '+esc(monthLabel(lm).toLocaleUpperCase('cs'))+'</span><div class="stats-number">'+num(lv)+' <small>'+m[2]+'</small></div><span class="change '+(diff>0?'up':diff<0?'down':'')+'">'+esc(compare)+'</span></section>';
- html+='<section class="card chart-card"><div class="section-title"><h2>Měsíční spotřeba</h2><span class="unit-chip">'+m[2]+'</span></div><div class="bar-chart" role="img" aria-label="Graf měsíční spotřeby pro '+esc(m[1])+'">'+months.map((mo,i)=>'<div class="bar-col" title="'+esc(monthLabel(mo)+': '+num(monthly[mo])+' '+m[2])+'"><strong>'+num(monthly[mo],2)+'</strong><div class="bar-track"><div class="bar-fill '+(i===months.length-1?'last':'')+'" style="height:'+Math.max(0,monthly[mo]/max*100)+'%"></div></div><span>'+esc(monthLabel(mo,true))+'</span></div>').join('')+'</div><p class="muted chart-note">Rozdíl dvou po sobě jdoucích odečtů je přiřazen k měsíci novějšího odečtu. Pokud některý měsíc chybí, graf neznamená nulovou spotřebu.</p></section>';
+
+ html+='<section class="card chart-card pro-chart"><div class="section-title chart-title"><div><h2>Vývoj spotřeby</h2><p class="muted">Měsíční údaje • '+esc(m[2])+'</p></div><div class="chart-switch" role="group" aria-label="Typ grafu"><button type="button" data-chart-mode="trend" aria-pressed="'+(mode==='trend')+'" aria-label="Spojnicový graf">'+icon('stats')+'</button><button type="button" data-chart-mode="bars" aria-pressed="'+(mode==='bars')+'" aria-label="Sloupcový graf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg></button></div></div><div class="chart-range-row"><div class="range-switch" role="group" aria-label="Počet měsíců"><button type="button" data-chart-range="6" aria-pressed="'+(chartRange()===6)+'">6 měs.</button><button type="button" data-chart-range="12" aria-pressed="'+(chartRange()===12)+'">12 měs.</button></div><span class="chart-unit">'+esc(m[2])+'</span></div><div class="chart-insight"><div><span class="mini-label">VYBRANÝ MĚSÍC</span><strong id="chartValue">'+num(monthly[selected])+' <small>'+esc(m[2])+'</small></strong></div><label class="sr-only" for="chartMonth">Vybraný měsíc</label><select id="chartMonth" class="chart-month-select">'+months.map(mo=>'<option value="'+esc(mo)+'" '+(mo===selected?'selected':'')+'>'+esc(monthLabel(mo))+'</option>').join('')+'</select></div><div id="chartVisual">'+graphMarkup(months,monthly,m[2],mode,selected)+'</div><p class="chart-note muted">Klepni na bod nebo sloupec a zobrazíš přesnou hodnotu. Mezery v datech nejsou nulovou spotřebou.</p><details class="chart-details"><summary>Hodnoty podle měsíců</summary>'+months.slice().reverse().map(mo=>'<div class="monthly-row"><span>'+esc(monthLabel(mo))+'</span><b>'+num(monthly[mo])+' '+esc(m[2])+'</b></div>').join('')+'</details><p class="muted chart-note chart-method">Spotřeba je rozdíl po sobě jdoucích odečtů, přiřazený k měsíci novějšího odečtu.</p></section>';
  html+='<div class="summary-pair"><div class="card summary-card"><span class="mini-label">NEJNIŽŠÍ SPOTŘEBA</span><strong>'+num(monthly[sorted[0]])+' <small>'+m[2]+'</small></strong><span class="muted">'+esc(monthLabel(sorted[0]))+'</span></div><div class="card summary-card"><span class="mini-label">NEJVYŠŠÍ SPOTŘEBA</span><strong>'+num(monthly[sorted.at(-1)])+' <small>'+m[2]+'</small></strong><span class="muted">'+esc(monthLabel(sorted.at(-1)))+'</span></div></div>';
  }else html+=empty('Zatím málo údajů','Pro výpočet spotřeby zadej alespoň dva odečty stejného měřidla.')+'<button class="btn full" id="statsAdd">'+icon('add')+' Přidat odečet</button>';
- a.innerHTML=html;document.getElementById('statsType').onchange=e=>{window._statsType=e.target.value;stats();};const b=document.getElementById('statsAdd');if(b)b.onclick=()=>{if(data.enabled.includes(chosen))add(chosen);else go('settings');};
+ a.innerHTML=html;document.getElementById('statsType').onchange=e=>{window._statsType=e.target.value;window._chartMonth=null;stats();};if(months.length){
+  const visual=document.getElementById('chartVisual'),monthSelect=document.getElementById('chartMonth'),value=document.getElementById('chartValue');
+  function chooseMonth(mo){if(!months.includes(mo))return;selected=mo;window._chartMonth=mo;monthSelect.value=mo;value.innerHTML=num(monthly[mo])+' <small>'+esc(m[2])+'</small>';draw();}
+  function draw(){visual.innerHTML=graphMarkup(months,monthly,m[2],mode,selected);visual.querySelectorAll('[data-chart-month]').forEach(node=>node.onclick=()=>chooseMonth(node.dataset.chartMonth));}
+  monthSelect.onchange=()=>chooseMonth(monthSelect.value);draw();
+  a.querySelectorAll('[data-chart-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.chartMode;try{localStorage.setItem('mojeMeridlaChartMode',mode);}catch{}a.querySelectorAll('[data-chart-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.chartMode===mode)));draw();});
+  a.querySelectorAll('[data-chart-range]').forEach(b=>b.onclick=()=>{window._statsRange=Number(b.dataset.chartRange);stats();});
+ }
+ const b=document.getElementById('statsAdd');if(b)b.onclick=()=>{if(data.enabled.includes(chosen))add(chosen);else go('settings');};
 }
 function downloadFile(blob,name){const u=URL.createObjectURL(blob),x=document.createElement("a");x.href=u;x.download=name;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 function exportJSON(){downloadFile(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"moje-odecet-zaloha.json");}

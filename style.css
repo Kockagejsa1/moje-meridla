@@ -30,3 +30,37 @@ nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);z-index:20;bor
 @media(min-width:650px){main{padding:26px 26px 36px}.hero{padding:26px}.hero-metrics{grid-template-columns:1fr 1fr 1fr}.hero-action{max-width:240px}.meter-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.meter-card{padding:15px}.meter-head{align-items:flex-start;flex-direction:row}.reading-number{font-size:25px}.reading-list{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-page=add] main,body[data-page=settings] main{max-width:720px}}
 @media(max-width:350px){main{padding:13px 10px 20px}.topbar{padding-left:10px;padding-right:10px}.brand small{font-size:10px}.header-actions{gap:4px}.icon-btn{width:40px;height:40px}.hero{padding:16px}.meter-grid{gap:7px}.meter-card{padding:10px}.meter-head{gap:5px}.meter-icon{width:32px;height:32px}.meter-icon svg{width:18px;height:18px}.type-title{font-size:12px}.reading-number{font-size:20px}.hero-metrics .date-metric{font-size:13px}.text-btn{font-size:11px}nav button{font-size:9px}.photo-buttons{gap:6px}.btn{padding:11px 9px;font-size:.8rem}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Responsive consumption chart: one coordinate space, no horizontal overflow. */
+.pro-chart{--chart-color:var(--brand);padding:16px 13px 12px;overflow:hidden}
+body[data-theme=dark] .pro-chart{--chart-color:#8ec3ff}
+.chart-title{gap:8px;margin:0 0 14px!important;padding:0 3px}.chart-title h2{font-size:19px;letter-spacing:-.04em}.chart-title p{margin:4px 0 0;font-size:12px}
+.chart-switch,.range-switch{display:flex;align-items:center;gap:3px;padding:3px;background:var(--surface);border:1px solid var(--border);border-radius:11px;flex-shrink:0}
+.chart-switch button,.range-switch button{display:inline-grid;place-items:center;min-height:36px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;line-height:1.2;padding:6px 11px;white-space:nowrap}
+.chart-switch button{width:42px;padding:6px}.chart-switch svg{width:22px;height:22px}
+.chart-switch button[aria-pressed=true],.range-switch button[aria-pressed=true]{color:var(--brand);background:var(--card);box-shadow:0 1px 5px #132a4a15}
+body[data-theme=dark] .chart-switch button[aria-pressed=true],body[data-theme=dark] .range-switch button[aria-pressed=true]{color:var(--chart-color)}
+.chart-range-row{display:flex;align-items:center;justify-content:space-between;margin:0 3px 14px}.chart-unit{font-weight:750;color:var(--muted);font-size:12px}
+.chart-insight{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;margin:0 3px 10px;background:var(--surface);border-radius:13px;border:1px solid var(--border);min-width:0}
+.chart-insight>div{flex:1;min-width:0}.chart-insight strong{display:block;font-size:26px;font-weight:790;letter-spacing:-.05em;line-height:1.2;overflow-wrap:anywhere;margin-top:3px;color:var(--text)}
+.chart-insight strong small{font-size:12px;font-weight:650;color:var(--muted);letter-spacing:0}
+.chart-month-select{width:auto;max-width:49%;min-height:43px;min-width:0;font-size:12px;padding:8px 7px;background:var(--card);color:var(--text);font-weight:650}
+#chartVisual{width:100%;margin:0 auto;overflow:hidden;line-height:0}
+.consumption-chart{display:block;width:100%;height:auto;max-width:720px;margin:auto;overflow:visible}
+.axis-grid{stroke:var(--border);stroke-width:1}
+.axis-label{font-size:11.5px;font-weight:520;fill:var(--muted);font-variant-numeric:tabular-nums}
+.month-axis{font-size:11px}
+.trend-path{fill:none;stroke:var(--chart-color);stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
+.graph-dot{fill:var(--card);stroke:var(--chart-color);stroke-width:2.1}
+.graph-dot.selected{fill:var(--chart-color);stroke:var(--card);stroke-width:2.1;filter:drop-shadow(0 1px 1px #0003)}
+.graph-bar{fill:var(--chart-color);opacity:.45}
+.graph-bar.selected{opacity:1}.zero-dot{fill:var(--chart-color)}
+.selected-guide{stroke:var(--chart-color);stroke-opacity:.55;stroke-width:1;stroke-dasharray:3 4}
+.chart-hit{fill:transparent;pointer-events:all;cursor:pointer}
+.pro-chart .chart-note{margin:0 3px;font-size:11px;line-height:1.5;padding-top:8px;border-top:0}
+.chart-details{margin:12px 3px 0;padding:4px 0;border-top:1px solid var(--border)}
+.chart-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--text);list-style:none}
+.chart-details summary::after{content:'⌄';font-size:18px;color:var(--muted)}.chart-details[open] summary::after{content:'⌃'}
+.pro-chart .chart-method{border-top:1px solid var(--border);padding-top:10px}
+@media(min-width:650px){.pro-chart{padding:21px 24px}.chart-insight strong{font-size:33px}.chart-month-select{font-size:14px;min-width:155px}.chart-title h2{font-size:22px}}
+@media(max-width:350px){.pro-chart{padding:13px 10px}.chart-title h2{font-size:17px}.chart-insight{padding:8px}.chart-insight strong{font-size:22px}.chart-switch button{width:35px}}
