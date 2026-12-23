@@ -300,7 +300,16 @@ function settings(){
 }
 const ACCENTS={blue:"#1565c0",yellow:"#d6a400",red:"#d32f2f",orange:"#ef6c00",pastelblue:"#80c4e8",green:"#2e8b57"};
 function readAccent(){try{const v=localStorage.getItem("mojeMeridlaAccent");return ACCENTS[v]?v:"blue";}catch(e){return "blue";}}
-function applyAccent(key){const chosen=ACCENTS[key]?key:"blue";document.body.dataset.accent=chosen;try{localStorage.setItem("mojeMeridlaAccent",chosen);}catch(e){}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=ACCENTS[chosen];}
+function applyAccent(key){
+ const chosen=ACCENTS[key]?key:"blue";document.body.dataset.accent=chosen;
+ try{localStorage.setItem("mojeMeridlaAccent",chosen);}catch(e){}
+ // Match the native theme and safe-area background to the actual bottom bar,
+ // including the darker, high-contrast variants and dark-mode blue.
+ const nav=document.querySelector('nav');
+ const color=nav&&typeof getComputedStyle==='function'?getComputedStyle(nav).backgroundColor:ACCENTS[chosen];
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=color||ACCENTS[chosen];
+ document.documentElement.style.backgroundColor=color||ACCENTS[chosen];
+}
 function applyTheme(theme){
  const chosen=theme==="dark"?"dark":"light";document.body.dataset.theme=chosen;
  const b=document.getElementById("themeToggle");if(b){b.innerHTML=icon(chosen==="dark"?"sun":"moon");b.setAttribute("aria-label",chosen==="dark"?"Zapnout světlý režim":"Zapnout tmavý režim");b.title=chosen==="dark"?"Zapnout světlý režim":"Zapnout tmavý režim";}
