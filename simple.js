@@ -2,7 +2,8 @@ const TYPES={elektrina:["⚡","Elektřina","kWh"],plyn:["🟠","Plyn","m³"],stu
 let data={readings:[],enabled:["elektrina","plyn","studena","tepla"]};
 
 function load(){try{const x=JSON.parse(localStorage.getItem("mojeMeridla"));if(x&&Array.isArray(x.readings)){data={...data,...x,readings:x.readings};const enabled=Array.isArray(x.enabled)?x.enabled.filter(t=>Object.hasOwn(TYPES,t)):[];data.enabled=enabled.length?[...new Set(enabled)]:Object.keys(TYPES);}}catch(e){}}
-function save(){try{localStorage.setItem("mojeMeridla",JSON.stringify(data));}catch(e){}}
+function savedMeterSnapshot(){try{const x=JSON.parse(localStorage.getItem("mojeMeridla"));return x&&Array.isArray(x.readings)?{readings:x.readings,enabled:x.enabled}:{readings:[],enabled:data.enabled};}catch{return {readings:[],enabled:data.enabled};}}
+function save(){try{localStorage.setItem("mojeMeridla",JSON.stringify(data));}catch(e){return false;}window.MeterCloud?.changed();return true;}
 function latest(t){const r=data.readings.filter(x=>x.type===t).sort((a,b)=>String(a.date).localeCompare(String(b.date)));return r.length?r[r.length-1]:null;}
 function previousReading(t,r){return data.readings.filter(x=>x.type===t&&String(x.date)<String(r.date)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||null;}
 
@@ -51,7 +52,7 @@ function newId(){return data.readings.reduce((max,r)=>Number.isFinite(Number(r.i
 function home(){
  page('home');const a=document.getElementById('app');
  const total=data.readings.length,active=data.enabled.length,last=data.readings.slice().sort((x,y)=>String(y.date).localeCompare(String(x.date)))[0];
- let html='<section class="hero"><div class="hero-top"><span class="eyebrow">'+icon('home')+' DOMÁCNOST</span><span class="hero-date">'+esc(dateLabel(today()))+'</span></div><h1>Přehled spotřeby</h1><p>Všechna měřidla na jednom místě.</p><div class="hero-metrics"><div><strong>'+active+'</strong><span>Aktivní měřidla</span></div><div><strong>'+total+'</strong><span>Uložené odečty</span></div><div><strong class="date-metric">'+esc(last?dateLabel(last.date):'—')+'</strong><span>Poslední odečet</span></div></div><button class="hero-action" id="newReading">'+icon('add')+' Přidat odečet</button></section>';
+ let html='<section class="hero"><div class="hero-top"><span class="eyebrow">'+icon('home')+' DOMÁCNOST</span><span class="hero-date">'+esc(dateLabel(today()))+'</span></div><h1>Přehled spotřeby</h1><p>Všechna měřidla na jednom místě.</p><div class="hero-metrics"><div><strong>'+active+'</strong><span>Aktivní měřidla</span></div><div><strong>'+total+'</strong><span>Uložené odečty</span></div><div><strong class="date-metric">'+esc(last?dateLabel(last.date):'—')+'</strong><span>Poslední odečet</span></div></div><button class="hero-action" id="newReading">'+icon('add')+' Přidat odečet</button><button type="button" class="hero-cloud-status" id="homeCloudStatus">Life OS · ruční záloha</button></section>';
  html+='<div class="section-title"><h2>Moje měřidla</h2><button class="text-btn" id="manageMeters">Spravovat '+icon('arrow')+'</button></div><div class="meter-grid">';
  data.enabled.filter(t=>TYPES[t]).forEach(t=>{
   const m=TYPES[t],r=latest(t),p=r?previousReading(t,r):null,d=r&&p?Number(r.value)-Number(p.value):null;
@@ -62,7 +63,7 @@ function home(){
  a.innerHTML=html;document.getElementById('newReading').onclick=()=>go('add');document.getElementById('manageMeters').onclick=()=>go('settings');
  a.querySelectorAll('[data-meter-add]').forEach(b=>b.onclick=()=>{add(b.dataset.meterAdd);window.scrollTo?.(0,0)});
  a.querySelectorAll('[data-meter-history],[data-recent-type]').forEach(b=>b.onclick=()=>{window._historyType=b.dataset.meterHistory||b.dataset.recentType;go('history')});
- const all=document.getElementById('allHistory');if(all)all.onclick=()=>go('history');
+ const all=document.getElementById('allHistory');if(all)all.onclick=()=>go('history');const cloudStatus=document.getElementById('homeCloudStatus');if(cloudStatus)cloudStatus.onclick=()=>go('settings');window.MeterCloud?.updateHome();
 }
 function exifDate(file){
  return new Promise(resolve=>{
@@ -225,6 +226,7 @@ function validBackup(x){
 function applyBackup(x){
  if(!validBackup(x)){alert("Soubor nemá platný formát zálohy MŮJ ODEČET.");return false;}
  if(!confirm("Import nahradí všechny současné odečty a nastavení. Před pokračováním doporučuji vytvořit zálohu. Chceš pokračovat?"))return false;
+ window.MeterCloud?.imported();
  data={readings:x.readings.map((r,i)=>({...r,id:r.id??(Date.now()+i),value:Number(r.value)})),enabled:x.enabled.filter(t=>TYPES[t])};
  if(!data.enabled.length)data.enabled=Object.keys(TYPES);
  save();alert("Záloha byla úspěšně importována.");home();return true;
@@ -285,7 +287,7 @@ function settings(){
  Object.keys(TYPES).forEach(t=>{const active=data.enabled.indexOf(t)>=0;h+="<div class='meter-order-row'><label><input type='checkbox' data-meter='"+t+"' "+(active?"checked":"")+"> "+meterIcon(t)+" "+TYPES[t][1]+"</label><div class='meter-order-buttons'>"+(active?"<button type='button' class='order-btn' data-move-meter='"+t+"' data-direction='-1' aria-label='Posunout "+TYPES[t][1]+" nahoru' "+(data.enabled.indexOf(t)===0?"disabled":"")+">▲</button><button type='button' class='order-btn' data-move-meter='"+t+"' data-direction='1' aria-label='Posunout "+TYPES[t][1]+" dolů' "+(data.enabled.indexOf(t)===data.enabled.length-1?"disabled":"")+">▼</button>":"")+"</div></div>";});
  h+="<p class='muted'>Pořadí nastav šipkami. Změna se uloží automaticky.</p></div><div class='card'><b>Záloha a obnova</b><p class='muted'>Záloha obsahuje odečty a nastavení měřidel, nikoli fotografie. Import nahradí stávající data.</p><button class='btn' id='exportJSON'>Export do JSON</button><button class='btn secondary' id='importJSON'>Import z JSON</button><input id='jsonFile' type='file' accept='.json,application/json' hidden><hr><button class='btn' id='exportExcel'>Export do Excelu (.xlsx)</button><button class='btn secondary' id='importExcel'>Import z Excelu (.xlsx)</button><input id='excelFile' type='file' accept='.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' hidden></div>";
  a.innerHTML=h;
- const cloudHost=document.getElementById("cloudMount");if(window.MeterCloud)window.MeterCloud.mount(cloudHost,()=>({readings:data.readings,enabled:data.enabled}));else cloudHost.innerHTML="<p>Cloudová synchronizace není načtená. Obnov aplikaci.</p>";
+ const cloudHost=document.getElementById("cloudMount");if(window.MeterCloud)window.MeterCloud.mount(cloudHost,savedMeterSnapshot);else cloudHost.innerHTML="<p>Cloudová synchronizace není načtená. Obnov aplikaci.</p>";
  a.querySelectorAll("[data-accent-choice]").forEach(b=>b.onclick=()=>{applyAccent(b.dataset.accentChoice);settings();});
  a.querySelectorAll("[data-meter]").forEach(c=>c.onchange=function(){const checked=Object.keys(TYPES).filter(t=>a.querySelector("[data-meter='"+t+"']").checked);if(!checked.length){this.checked=true;return;}const next=data.enabled.filter(t=>checked.includes(t));Object.keys(TYPES).forEach(t=>{if(checked.includes(t)&&!next.includes(t))next.push(t);});data.enabled=next;save();settings();});
  a.querySelectorAll("[data-move-meter]").forEach(b=>b.onclick=function(){const i=data.enabled.indexOf(this.dataset.moveMeter),j=i+Number(this.dataset.direction);if(i<0||j<0||j>=data.enabled.length)return;[data.enabled[i],data.enabled[j]]=[data.enabled[j],data.enabled[i]];save();settings();});
@@ -305,4 +307,4 @@ function applyTheme(theme){
  applyAccent(readAccent());
 }
 function toggleTheme(){const next=document.body.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("mojeMeridlaTheme",next);}catch(e){}applyTheme(next);}
-document.addEventListener("DOMContentLoaded",function(){load();let theme="light";try{theme=localStorage.getItem("mojeMeridlaTheme")||"light";}catch(e){}applyTheme(theme);document.getElementById("themeToggle").onclick=toggleTheme;document.querySelectorAll("nav button").forEach(b=>{b.querySelector('.nav-icon').innerHTML=icon(b.dataset.page);b.onclick=()=>go(b.dataset.page);});const config=document.getElementById("settings");config.innerHTML=icon('settings');config.onclick=()=>go('settings');home();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});});
+document.addEventListener("DOMContentLoaded",function(){load();let theme="light";try{theme=localStorage.getItem("mojeMeridlaTheme")||"light";}catch(e){}applyTheme(theme);document.getElementById("themeToggle").onclick=toggleTheme;document.querySelectorAll("nav button").forEach(b=>{b.querySelector('.nav-icon').innerHTML=icon(b.dataset.page);b.onclick=()=>go(b.dataset.page);});const config=document.getElementById("settings");config.innerHTML=icon('settings');config.onclick=()=>go('settings');window.MeterCloud?.start(savedMeterSnapshot);home();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});});
