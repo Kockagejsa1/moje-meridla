@@ -64,3 +64,10 @@ body[data-theme=dark] .chart-switch button[aria-pressed=true],body[data-theme=da
 .pro-chart .chart-method{border-top:1px solid var(--border);padding-top:10px}
 @media(min-width:650px){.pro-chart{padding:21px 24px}.chart-insight strong{font-size:33px}.chart-month-select{font-size:14px;min-width:155px}.chart-title h2{font-size:22px}}
 @media(max-width:350px){.pro-chart{padding:13px 10px}.chart-title h2{font-size:17px}.chart-insight{padding:8px}.chart-insight strong{font-size:22px}.chart-switch button{width:35px}}
+
+/* Private Life OS backup panel, follows the existing design system. */
+.life-os-card{padding:18px}
+.cloud-heading{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.cloud-heading>div{flex:1;min-width:120px}.cloud-heading h2{font-size:20px;margin:0}.cloud-heading p{margin:4px 0 0;font-size:12px}
+.cloud-symbol{width:44px;height:44px;display:grid;place-items:center;background:var(--tint);color:var(--brand);border-radius:13px;flex:none}.cloud-symbol svg{width:25px;height:25px}.cloud-badge{border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;border-radius:20px;padding:5px 8px;white-space:nowrap}.cloud-badge.online{color:var(--ok);border-color:var(--ok);background:var(--card)}
+.life-os-card .btn{width:100%;margin-top:11px}.cloud-state{display:flex;flex-direction:column;gap:4px;background:var(--surface);padding:13px;border-radius:12px;margin:13px 0}.cloud-state strong{font-size:21px;letter-spacing:-.03em}.cloud-state .mini-label{font-size:10px}.cloud-actions{display:flex;justify-content:space-between;gap:10px;margin-top:8px}.cloud-message{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:10px 12px;color:var(--text);font-size:12px;margin:12px 0 0;overflow-wrap:anywhere}.cloud-form label{margin-top:12px}
