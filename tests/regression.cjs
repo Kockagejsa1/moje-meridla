@@ -5,13 +5,17 @@ const source=fs.readFileSync(__dirname+'/../simple.js','utf8');
 const fixture={enabled:['studena','elektrina','plyn','tepla'],readings:[{id:1,type:'elektrina',date:'2026-10-01',value:100},{id:2,type:'elektrina',date:'2026-11-01',value:142.5},{id:3,type:'elektrina',date:'2026-12-01',value:192.5},{id:4,type:'studena',date:'2026-12-01',value:50.4}],extra:{preserve:true}};
 const store=new Map([['mojeMeridla',JSON.stringify(fixture)],['mojeMeridlaAccent','green'],['mojeMeridlaTheme','dark']]);let alerts=[],writes=0,confirmResult=true;const elements=new Map();
 const el=()=>({innerHTML:'',textContent:'',value:'',dataset:{},hidden:false,isConnected:true,setAttribute(){},removeAttribute(){},querySelectorAll(){return []},querySelector(){return el()},click(){}});
-const document={body:el(),getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},querySelectorAll(){return []},querySelector(){return el()},addEventListener(){}};
-const ctx=vm.createContext({document,window:{scrollTo(){}},navigator:{},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>{writes++;store.set(k,v)}},Intl,Date,Map,console,assert,alert:m=>alerts.push(m),confirm:()=>confirmResult,setTimeout:()=>0,clearTimeout(){},Blob,URL,fixture,store,alerts,setConfirm:v=>{confirmResult=v},getWrites:()=>writes});
+const nativeTheme={content:''},rootStyle={backgroundColor:'',setProperty(k,v){this[k]=v}};
+const document={documentElement:{style:rootStyle},body:el(),getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},querySelectorAll(){return []},querySelector(s){return s==='meta[name="theme-color"]'?nativeTheme:el()},addEventListener(){}};
+const ctx=vm.createContext({document,nativeTheme,rootStyle,getComputedStyle:body=>({getPropertyValue:k=>k==='--brand'?({blue:'#1565c0',yellow:'#9b7500',red:'#b92e36',orange:'#b34e0b',pastelblue:'#26789d',green:'#217857'}[body.dataset.accent]||''):''}),window:{scrollTo(){}},navigator:{},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>{writes++;store.set(k,v)}},Intl,Date,Map,console,assert,alert:m=>alerts.push(m),confirm:()=>confirmResult,setTimeout:()=>0,clearTimeout(){},Blob,URL,fixture,store,alerts,setConfirm:v=>{confirmResult=v},getWrites:()=>writes});
 vm.runInContext(source,ctx);
 vm.runInContext(`
 load();
 assert.equal(JSON.stringify(data.readings),JSON.stringify(fixture.readings));assert.equal(JSON.stringify(data.enabled),JSON.stringify(fixture.enabled));assert.equal(data.extra.preserve,true);
 assert.equal(readAccent(),'green');applyTheme('dark');assert.equal(document.body.dataset.theme,'dark');assert.equal(document.body.dataset.accent,'green');
+assert.equal(nativeTheme.content,'#217857');assert.equal(rootStyle['--system-bar-color'],'#217857');
+for(const key of ['blue','yellow','red','orange','pastelblue','green']){applyAccent(key);assert.equal(rootStyle.backgroundColor,nativeTheme.content);assert.equal(rootStyle['--system-bar-color'],nativeTheme.content);}
+assert.equal(nativeTheme.content,'#217857');
 const storedBefore=store.get('mojeMeridla'), writesBefore=getWrites();
 home();let html=document.getElementById('app').innerHTML;
 assert.match(html,/Přehled spotřeby/);assert.match(html,/192,5/);assert.match(html,/50 kWh/);assert.ok(html.indexOf('Studená voda')<html.indexOf('Elektřina'));

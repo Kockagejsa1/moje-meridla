@@ -303,12 +303,12 @@ function readAccent(){try{const v=localStorage.getItem("mojeMeridlaAccent");retu
 function applyAccent(key){
  const chosen=ACCENTS[key]?key:"blue";document.body.dataset.accent=chosen;
  try{localStorage.setItem("mojeMeridlaAccent",chosen);}catch(e){}
- // Match the native theme and safe-area background to the actual bottom bar,
- // including the darker, high-contrast variants and dark-mode blue.
- const nav=document.querySelector('nav');
- const color=nav&&typeof getComputedStyle==='function'?getComputedStyle(nav).backgroundColor:ACCENTS[chosen];
- const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=color||ACCENTS[chosen];
- document.documentElement.style.backgroundColor=color||ACCENTS[chosen];
+ // Android's native bars use theme-color; where edge-to-edge is available,
+ // paint the safe area with the same accent independently of the neutral nav.
+ const color=(typeof getComputedStyle==='function'?getComputedStyle(document.body).getPropertyValue('--brand').trim():'')||ACCENTS[chosen];
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=color;
+ document.documentElement.style.setProperty('--system-bar-color',color);
+ document.documentElement.style.backgroundColor=color;
 }
 function applyTheme(theme){
  const chosen=theme==="dark"?"dark":"light";document.body.dataset.theme=chosen;
